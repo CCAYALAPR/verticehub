@@ -1,0 +1,17 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Leads</title></head>
+<body>
+  <h2>Leads (últimos 200)</h2>
+  <table border="1" cellpadding="6">
+    <tr>
+      <th>Fecha</th><th>Nombre</th><th>Empresa</th><th>Email</th><th>Teléfono</th><th>Servicio</th><th>Estado</th><th>País</th><th>Ciudad</th><th>UTM Campaña</th>
+    </tr>
+    {% for l in leads %}
+    <tr>
+      <td>{{l[1]}}</td><td>{{l[2]}}</td><td>{{l[3]}}</td><td>{{l[4]}}</td><td>{{l[5]}}</td><td>{{l[6]}}</td><td>{{l[7]}}</td><td>{{l[8]}}</td><td>{{l[9]}}</td><td>{{l[10]}}</td>
+    </tr>
+    {% endfor %}
+  </table>
+</body>
+</html>
