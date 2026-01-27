@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Contacto | Vértice Hub</title>
+
+  <!-- Responsive -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <!-- SEO básico -->
+  <meta name="description" content="Contáctanos para soluciones en automatización, analítica e inteligencia artificial aplicada." />
+
+  <!-- Estilos mínimos (puedes moverlos a CSS luego) -->
+  <style>
+    body {
+      font-family: Arial, Helvetica, sans-serif;
+      background-color: #f7f9fc;
+      margin: 0;
+      padding: 0;
+    }
+
+    .container {
+      max-width: 720px;
+      margin: 40px auto;
+      background: #ffffff;
+      padding: 30px;
+      border-radius: 8px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+    }
+
+    h1 {
+      margin-bottom: 10px;
+      color: #1f2937;
+    }
+
+    p {
+      color: #4b5563;
+    }
+
+    label {
+      display: block;
+      margin-top: 15px;
+      font-weight: 600;
+    }
+
+    input, select, textarea {
+      width: 100%;
+      padding: 10px;
+      margin-top: 6px;
+      border: 1px solid #d1d5db;
+      border-radius: 4px;
+      font-size: 14px;
+    }
+
+    textarea {
+      resize: vertical;
+    }
+
+    button {
+      margin-top: 20px;
+      padding: 12px;
+      width: 100%;
+      background-color: #2563eb;
+      color: #ffffff;
+      border: none;
+      border-radius: 4px;
+      font-size: 16px;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      background-color: #9ca3af;
+      cursor: not-allowed;
+    }
+
+    .mensaje {
+      margin-top: 15px;
+      font-weight: 600;
+    }
+
+    .mensaje.ok {
+      color: #16a34a;
+    }
+
+    .mensaje.error {
+      color: #dc2626;
+    }
+
+    .consentimiento {
+      margin-top: 15px;
+      font-size: 14px;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <h1>Contáctanos</h1>
+    <p>Déjanos tus datos y nos pondremos en contacto contigo.</p>
+
+    <form id="form-contacto" novalidate>
+      <label>Nombre *</label>
+      <input type="text" name="nombre" required maxlength="120" />
+
+      <label>Empresa</label>
+      <input type="text" name="empresa" maxlength="160" />
+
+      <label>Email *</label>
+      <input type="email" name="email" required maxlength="200" />
+
+      <label>Teléfono</label>
+      <input type="tel" name="telefono" maxlength="50" />
+
+      <label>Servicio de interés</label>
+      <select name="servicio">
+        <option value="">Selecciona una opción</option>
+        <option value="Automatización & ETL">Automatización & ETL</option>
+        <option value="IA aplicada">IA aplicada</option>
+        <option value="Consultoría & capacitación">Consultoría & capacitación</option>
+      </select>
+
+      <label>Mensaje</label>
+      <textarea name="mensaje" rows="5" maxlength="4000"></textarea>
+
+      <div class="consentimiento">
+        <label>
+          <input type="checkbox" name="consentimiento" required />
+          Acepto la política de tratamiento de datos personales.
+        </label>
+      </div>
+
+      <button id="btn-enviar" type="submit">Enviar</button>
+
+      <p id="msg" class="mensaje"></p>
+    </form>
+  </div>
+
+  <script>
+  (function () {
+    const API_BASE = "https://api.verticehubcol.com";
+
+    /* ===============================
+       Helpers
+    =============================== */
+
+    function uuidv4() {
+      return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, function(c) {
+        const r = Math.random() * 16 | 0,
+              v = c === "x" ? r : (r & 0x3 | 0x8);
+        return v.toString(16);
+      });
+    }
+
+    function getOrCreate(key) {
+      let v = localStorage.getItem(key);
+      if (!v) {
+        v = uuidv4();
+        localStorage.setItem(key, v);
+      }
+      return v;
+    }
+
+    function getSessionId() {
+      const key = "vh_sesion";
+      const tsKey = "vh_sesion_ts";
+      const now = Date.now();
+      const last = parseInt(localStorage.getItem(tsKey) || "0", 10);
+      let sid = localStorage.getItem(key);
+
+      // Nueva sesión si pasan 30 min sin actividad
+      if (!sid || (now - last) > (30 * 60 * 1000)) {
+        sid = uuidv4();
+        localStorage.setItem(key, sid);
+      }
+      localStorage.setItem(tsKey, String(now));
+      return sid;
+    }
+
+    function getUtm() {
+      const p = new URLSearchParams(window.location.search);
+      return {
+        utm_fuente: p.get("utm_source"),
+        utm_medio: p.get("utm_medium"),
+        utm_campana: p.get("utm_campaign"),
+        utm_contenido: p.get("utm_content"),
+        utm_termino: p.get("utm_term")
+      };
+    }
+
+    async function safeReadJson(res) {
+      try { return await res.json(); }
+      catch { return null; }
+    }
+
+    /* ===============================
+       Inicialización
+    =============================== */
+
+    const id_usuario = getOrCreate("vh_usuario");
+    const id_sesion = getSessionId();
+    const utm = getUtm();
+
+    const form = document.getElementById("form-contacto");
+    const msg = document.getElementById("msg");
+    const btn = document.getElementById("btn-enviar");
+
+    if (!form) return;
+
+    /* ===============================
+       Submit
+    =============================== */
+
+    form.addEventListener("submit", async function (e) {
+      e.preventDefault();
+
+      msg.textContent = "Enviando información...";
+      msg.className = "mensaje";
+      btn.disabled = true;
+
+      const fd = new FormData(form);
+
+      const payload = {
+        id_usuario,
+        id_sesion,
+        nombre: (fd.get("nombre") || "").trim(),
+        empresa: (fd.get("empresa") || "").trim(),
+        email: (fd.get("email") || "").trim(),
+        telefono: (fd.get("telefono") || "").trim(),
+        servicio: (fd.get("servicio") || "").trim(),
+        mensaje: (fd.get("mensaje") || "").trim(),
+        consentimiento: fd.get("consentimiento") ? 1 : 0,
+
+        pagina_entrada: window.location.pathname,
+        referente: document.referrer || null,
+        ...utm
+      };
+
+      try {
+        const res = await fetch(`${API_BASE}/leads`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+
+        const data = await safeReadJson(res);
+
+        if (res.ok) {
+          msg.textContent = "¡Gracias! Recibimos tu mensaje y te contactaremos pronto.";
+          msg.classList.add("ok");
+          form.reset();
+        } else {
+          msg.textContent = "No se pudo enviar la información. Intenta nuevamente.";
+          msg.classList.add("error");
+          console.error("Error API:", data);
+        }
+      } catch (err) {
+        msg.textContent = "Error de conexión. Intenta más tarde.";
+        msg.classList.add("error");
+        console.error(err);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  })();
+  </script>
+</body>
+</html>

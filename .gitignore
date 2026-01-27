@@ -1,0 +1,16 @@
+# Entorno virtual
+backend_azure/.venv/
+
+# Variables locales
+backend_azure/local.env
+
+# Caché Python
+__pycache__/
+*.pyc
+
+# VS Code
+.vscode/
+
+# Sistema
+.DS_Store
+Thumbs.db
